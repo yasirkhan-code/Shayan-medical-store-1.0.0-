@@ -1,0 +1,3 @@
+const BASE=import.meta.env.VITE_API_URL??'http://localhost:4000/api';
+export function token(){return localStorage.getItem('shayan_token')}
+export async function api<T=any>(path:string,options:RequestInit={}):Promise<T>{let response:Response;try{response=await fetch(`${BASE}${path}`,{...options,headers:{'Content-Type':'application/json',...(token()?{Authorization:`Bearer ${token()}`}:{ } ),...options.headers}})}catch{throw new Error('Cannot connect to the store API. Check that the backend is running and the API URL and CORS origin are correct.')}const data=await response.json().catch(()=>({error:'Invalid server response'}));if(!response.ok)throw new Error(data.error??'Request failed');return data as T}

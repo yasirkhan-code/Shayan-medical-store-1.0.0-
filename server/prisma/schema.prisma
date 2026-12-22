@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  CASHIER
+  INVENTORY
+}
+enum PaymentMethod {
+  CASH
+  BANK
+  MOBILE_WALLET
+}
+enum SaleStatus {
+  COMPLETED
+  VOIDED
+}
+enum LedgerType {
+  CREDIT
+  PAYMENT
+}
+enum StockMovementType {
+  PURCHASE
+  SALE
+  SALE_RETURN
+  PURCHASE_RETURN
+  ADJUSTMENT
+}
+
+model User {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  passwordHash String
+  role Role @default(CASHIER)
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  sales Sale[]
+  auditLogs AuditLog[]
+}
+model Product {
+  id String @id @default(cuid())
+  sku String @unique
+  barcode String? @unique
+  name String
+  genericName String?
+  manufacturer String?
+  category String?
+  unit String @default("unit")
+  description String?
+  imageData String?
+  publicListing Boolean @default(false)
+  reorderLevel Int @default(5)
+  active Boolean @default(true)
+  batches Batch[]
+  saleItems SaleItem[]
+  movements StockMovement[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([name])
+}
+model Batch {
+  id String @id @default(cuid())
+  productId String
+  product Product @relation(fields:[productId], references:[id])
+  batchNumber String
+  expiryDate DateTime?
+  purchasePrice Decimal @db.Decimal(12,2)
+  sellingPrice Decimal @db.Decimal(12,2)
+  quantity Int @default(0)
+  createdAt DateTime @default(now())
+  movements StockMovement[]
+  saleItems SaleItem[]
+  @@unique([productId,batchNumber])
+  @@index([expiryDate])
+}
+model Customer {
+  id String @id @default(cuid())
+  name String
+  phone String?
+  address String?
+  dueDate DateTime?
+  items Json?
+  openingBalance Decimal @default(0) @db.Decimal(12,2)
+  ledgerEntries LedgerEntry[]
+  sales Sale[]
+  createdAt DateTime @default(now())
+  @@index([name])
+  @@index([phone])
+}
+model Supplier {
+  id String @id @default(cuid())
+  name String
+  phone String?
+  address String?
+  createdAt DateTime @default(now())
+}
+model Sale {
+  id String @id @default(cuid())
+  invoiceNo String @unique
+  customerId String?
+  customer Customer? @relation(fields:[customerId], references:[id])
+  userId String
+  user User @relation(fields:[userId], references:[id])
+  subtotal Decimal @db.Decimal(12,2)
+  discount Decimal @default(0) @db.Decimal(12,2)
+  total Decimal @db.Decimal(12,2)
+  paid Decimal @db.Decimal(12,2)
+  due Decimal @db.Decimal(12,2)
+  status SaleStatus @default(COMPLETED)
+  createdAt DateTime @default(now())
+  items SaleItem[]
+  @@index([createdAt])
+}
+model SaleItem {
+  id String @id @default(cuid())
+  saleId String
+  sale Sale @relation(fields:[saleId], references:[id])
+  productId String
+  product Product @relation(fields:[productId], references:[id])
+  batchId String
+  batch Batch @relation(fields:[batchId], references:[id])
+  quantity Int
+  unitPrice Decimal @db.Decimal(12,2)
+  unitCost Decimal @db.Decimal(12,2)
+  lineTotal Decimal @db.Decimal(12,2)
+}
+model LedgerEntry {
+  id String @id @default(cuid())
+  customerId String
+  customer Customer @relation(fields:[customerId], references:[id])
+  type LedgerType
+  amount Decimal @db.Decimal(12,2)
+  note String?
+  saleId String?
+  createdAt DateTime @default(now())
+  @@index([customerId,createdAt])
+}
+model Expense {
+  id String @id @default(cuid())
+  title String
+  category String
+  amount Decimal @db.Decimal(12,2)
+  note String?
+  expenseDate DateTime @default(now())
+  createdAt DateTime @default(now())
+}
+model StockMovement {
+  id String @id @default(cuid())
+  productId String
+  product Product @relation(fields:[productId], references:[id])
+  batchId String?
+  batch Batch? @relation(fields:[batchId], references:[id])
+  type StockMovementType
+  quantity Int
+  reference String?
+  note String?
+  createdAt DateTime @default(now())
+  @@index([productId,createdAt])
+}
+model AuditLog {
+  id String @id @default(cuid())
+  userId String?
+  user User? @relation(fields:[userId], references:[id])
+  action String
+  entity String
+  entityId String?
+  metadata Json?
+  createdAt DateTime @default(now())
+}
+
+// Public accounts are isolated from staff and credit-ledger customers.
+model WebAccount {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  passwordHash String
+  createdAt DateTime @default(now())
+}

@@ -1,0 +1,16 @@
+node_modules
+.env
+.env.*
+!.env.example
+dist
+coverage
+.DS_Store
+*.log
+
+# Generated build and desktop cache files
+.vite/
+*.tsbuildinfo
+.cache/
+.eslintcache
+Thumbs.db
+Desktop.ini
